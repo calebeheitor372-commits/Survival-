@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Survival Mega World</title>
+
+<style>
+body{
+  margin:0;
+  background:#0a0a0a;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+}
+
+canvas{
+  background:#111;
+  display:block;
+  margin:10px auto;
+  border:2px solid #00ffff;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🏠 Survival Mega World</h2>
+
+<canvas id="game" width="500" height="500"></canvas>
+
+<p>
+❤️ HP: <span id="hp">100</span> |
+💰 Dinheiro: <span id="money">0</span> |
+🔫 Arma: <span id="gun">Pistola</span> |
+🏗️ Modo: Build (B / V) |
+👥 NPC: Ativo
+</p>
+
+<script>
+
+const c = document.getElementById("game");
+const ctx = c.getContext("2d");
+
+let world = 2500;
+
+let player = { x:1200, y:1200, hp:100 };
+
+let cam = { x:0, y:0 };
+
+let money = 0;
+
+let bullets = [];
+let enemies = [];
+
+let walls = [];
+
+let buildMode = false;
+
+// 👥 NPC sobrevivente
+let npc = {
+  x:1180,
+  y:1180,
+  hp:50
+};
+
+let keys = {};
+
+document.addEventListener("keydown", e=>{
+
+  keys[e.key]=true;
+
+  if(e.key === "b") buildMode = true;
+  if(e.key === "v") buildMode = false;
+
+  // construir parede
+  if(e.key === " " && buildMode){
+    walls.push({x:player.x,y:player.y});
+  }
+
+});
+
+document.addEventListener("keyup", e=>keys[e.key]=false);
+
+// tiro automático
+setInterval(()=>{
+  bullets.push({
+    x:player.x,
+    y:player.y,
+    dy:-6,
+    dmg:5
+  });
+},300);
+
+// spawn inimigos
+function spawnWave(){
+
+  enemies = [];
+
+  let count = 12;
+
+  for(let i=0;i<count;i++){
+    enemies.push({
+      x:Math.random()*world,
+      y:Math.random()*world,
+      hp:20
+    });
+  }
+
+  // boss
+  enemies.push({
+    x:200,
+    y:200,
+    hp:150,
+    boss:true
+  });
+
+}
+
+function update(){
+
+  // movimento
+  if(keys["w"]) player.y -= 4;
+  if(keys["s"]) player.y += 4;
+  if(keys["a"]) player.x -= 4;
+  if(keys["d"]) player.x += 4;
+
+  // npc ajuda (segue player e ataca)
+  npc.x += (player.x - npc.x)*0.03;
+  npc.y += (player.y - npc.y)*0.03;
+
+  // bullets
+  bullets.forEach(b=>b.y -= 8);
+  bullets = bullets.filter(b=>b.y>0);
+
+  // inimigos
+  enemies.forEach(e=>{
+
+    let dx = player.x - e.x;
+    let dy = player.y - e.y;
+
+    e.x += dx*0.01;
+    e.y += dy*0.01;
+
+    // dano no player
+    if(Math.sqrt(dx*dx + dy*dy) < 15){
+      player.hp -= 1;
+    }
+
+    // npc ataca também
+    let ndx = npc.x - e.x;
+    let ndy = npc.y - e.y;
+
+    if(Math.sqrt(ndx*ndx + ndy*ndy) < 15){
+      e.hp -= 2;
+    }
+
+    // colisão bala
+    bullets.forEach(b=>{
+      let bx = b.x - e.x;
+      let by = b.y - e.y;
+
+      if(Math.sqrt(bx*bx + by*by) < 15){
+        e.hp -= b.dmg;
+        b.y = -999;
+      }
+    });
+
+  });
+
+  enemies = enemies.filter(e=>e.hp>0);
+
+  // reward
+  if(enemies.length === 0){
+    money += 20;
+    spawnWave();
+  }
+
+  // câmera
+  cam.x = player.x - 250;
+  cam.y = player.y - 250;
+
+  if(player.hp <= 0){
+    alert("Você morreu!");
+    location.reload();
+  }
+
+  document.getElementById("hp").innerText = player.hp;
+  document.getElementById("money").innerText = money;
+
+}
+
+function draw(){
+
+  ctx.clearRect(0,0,500,500);
+
+  // paredes
+  ctx.fillStyle="#555";
+  walls.forEach(w=>{
+    ctx.fillRect(w.x-cam.x,w.y-cam.y,10,10);
+  });
+
+  // npc
+  ctx.fillStyle="lime";
+  ctx.fillRect(npc.x-cam.x,npc.y-cam.y,15,15);
+
+  // player
+  ctx.fillStyle="cyan";
+  ctx.fillRect(player.x-cam.x,player.y-cam.y,15,15);
+
+  // inimigos
+  enemies.forEach(e=>{
+    ctx.fillStyle = e.boss ? "gold" : "red";
+    ctx.fillRect(e.x-cam.x,e.y-cam.y,15,15);
+  });
+
+  // balas
+  ctx.fillStyle="yellow";
+  bullets.forEach(b=>{
+    ctx.fillRect(b.x-cam.x,b.y-cam.y,5,5);
+  });
+
+  // HUD build mode
+  if(buildMode){
+    ctx.fillStyle="white";
+    ctx.fillText("BUILD MODE",20,20);
+  }
+
+}
+
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+spawnWave();
+loop();
+
+</script>
+
+</body>
+</html>
